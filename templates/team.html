@@ -10,7 +10,7 @@
     <h1>Teams</h1>
     <ul>
         {% for team in teams %}
-            <li>{{ team.name }}</li>
+            <li>{{ team.name }} <span class="rating">rating {{ '%.3f'|format(team.rating) }}</span></li>
         {% endfor %}
     </ul>
     <button onclick="location.href='{{ url_for('welcome') }}'">Go Home</button>

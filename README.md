@@ -1,30 +1,63 @@
-# EPL Simulator: A Seeded Monte Carlo Football Season
+# EPL Simulator: Monte Carlo Season Odds for the Premier League
 
-EPL Simulator plays out a full 38-week English Premier League season in the browser. Each of the 20 clubs has a strength rating, every match is decided by a seeded random draw weighted by those ratings plus home advantage, and the app shows fixtures, week-by-week results, the live table and relegation with promotion from a pool of Championship clubs. It is a small Flask app, but the core is a simulation model: probability-weighted outcomes, a hand-written random number generator and reproducible runs.
+EPL Simulator models a 38-week Premier League season and asks how it might end. Goals in every match are drawn from Poisson distributions driven by team ratings and home advantage, using a random number generator written from scratch so every run can be replayed from its seed. You can play one season week by week in a Flask web app, or simulate thousands of seasons to get each club's chance of winning the title, making the top four or going down.
 
-**Role focus:** Simulation and Probabilistic Modelling | **Stack:** Python, Flask, Jinja2, HTML, CSS, JavaScript
+**Role focus:** Simulation and Probabilistic Modelling | **Stack:** Python, Flask, Jinja2, matplotlib, pytest, GitHub Actions
+
+![Season outcome probabilities](docs/assets/season-odds.png)
 
 ## Key results
 
 | What | Result |
 |---|---|
-| Season model | 20 clubs, 380 fixtures across 38 weeks, each club playing once per week, home and away |
-| Randomness | Linear congruential generator (a = 1,664,525, c = 1,013,904,223, m = 2^32) written from scratch, so every season replays exactly from its seed |
-| Match model | Outcome weighted by club strength (0.22 to 0.78) plus a 0.2 home advantage; scoreline range depends on the strength gap |
-| League rules | Table ranked by points, then goal difference, then goals scored; bottom three relegated and three clubs promoted |
-| Delivery | Seven-page Flask web app and a command-line script that simulates a full season in one run |
+| Match model | Poisson goals with means set by the rating gap and a 1.25x home-advantage ratio |
+| Realism check | Across 200 simulated seasons (76,000 matches): **2.89 goals per match**, 45.1% home wins, 22.1% draws, 32.8% away wins |
+| Season odds | 2,000 simulated seasons: Man City win the title 42.0% of the time (81.6 expected points), Sheffield United go down 87.3% of the time |
+| Reproducibility | Hand-written linear congruential generator; the same seed replays the same season result for result |
+| Quality | 9 automated tests (fixture validity, scoring, determinism, Poisson mean, odds, web pages) run on every push |
+
+Ratings are hand-set inputs in `data/teams.json`, so the odds show what follows from those ratings rather than a prediction of a real season.
 
 ## The problem
 
-League tables feel inevitable once a season ends, but each match is a probability, not a certainty. This project asks how a season plays out when every result is drawn from the teams' relative strength, and makes that process visible week by week. Writing the random number generator by hand, rather than using `random`, shows exactly where the randomness comes from and makes runs reproducible.
+A final league table looks inevitable, but every match in it was uncertain. One simulated season shows one possible story; thousands of them show the range of stories and how likely each is. That turns "who will win the league?" into a question with a probability attached, which is the same reasoning used in risk, demand and capacity modelling.
 
-## How the simulation works
+## How the model works
 
-1. **Ratings.** `data/teams.json` holds a strength rating between 0 and 1 for each club (for example Man City 0.78, Arsenal 0.75, Burnley 0.28).
-2. **Fixtures.** All 380 home and away pairs are created, shuffled with the seeded generator (Fisher-Yates), and placed into 38 weeks so no club plays twice in a week.
-3. **Matches.** The home side gets +0.2 on its rating. The stronger side is the favoured winner, and the gap between ratings sets how many goals are likely and how wide the margin can be, so mismatches produce bigger scorelines.
-4. **Table.** Wins, draws, losses and goals update after every week; the table sorts by points, goal difference and goals scored.
-5. **Season end.** The bottom three are relegated and replaced by three clubs drawn from a Championship pool.
+1. **Ratings.** Each club has a rating between 0 and 1 (Man City 0.78 down to Sheffield United 0.22).
+2. **Fixtures.** A double round robin built with the circle method: 38 weeks, every club plays once a week, meets every other club home and away, and gets exactly 19 home games. The team order is shuffled by seed, so each seed gives a different calendar.
+3. **Expected goals.** For a match, `home_xg = 1.35 x sqrt(1.25) x exp(3 x gap / 2)` and `away_xg = 1.35 / sqrt(1.25) x exp(-3 x gap / 2)`, where `gap` is home rating minus away rating. Equal teams give the home side about 25% more expected goals.
+4. **Scores.** Each side's goals are drawn from a Poisson distribution with that mean (Knuth's method), using the seeded generator.
+5. **Table.** Ranked by points, then goal difference, then goals scored.
+6. **Season turnover.** The bottom three are relegated and three Championship clubs come up with ratings between 0.25 and 0.40. Ratings then move 20% of the way back to the league mean, with a little noise, before the next season.
+7. **Monte Carlo.** `montecarlo.py` plays the season N times with seeds `seed, seed+1, ...` and reports expected points, expected position and title, top-four and relegation percentages.
+
+## Season odds (2,000 seasons, seed 1)
+
+| Club | Expected points | Title | Top four | Relegated |
+|---|---:|---:|---:|---:|
+| Man City | 81.6 | 42.0% | 92.8% | 0.0% |
+| Arsenal | 78.9 | 26.2% | 87.7% | 0.0% |
+| Man United | 76.1 | 14.6% | 77.3% | 0.0% |
+| Liverpool | 75.1 | 11.8% | 72.8% | 0.0% |
+| Tottenham | 70.5 | 4.7% | 46.8% | 0.0% |
+| ... | | | | |
+| Luton Town | 31.9 | 0.0% | 0.0% | 61.8% |
+| Burnley | 31.5 | 0.0% | 0.0% | 64.2% |
+| Sheffield United | 26.6 | 0.0% | 0.0% | 87.3% |
+
+The full table is in [`outputs/season_odds.csv`](outputs/season_odds.csv). Even the strongest side wins the title in fewer than half of the simulated seasons, which is the main point of the exercise: ratings shift the odds, they do not decide the outcome.
+
+## The web app
+
+| Page | What it does |
+|---|---|
+| Home | Start or continue the season |
+| Teams | Clubs and their ratings |
+| Fixtures and Results | Play one gameweek at a time and see the scores |
+| Standings | Live table with Champions League, Europa and relegation zones |
+| Season Odds | Run 100 to 5,000 simulated seasons for any seed and see the probabilities |
+| Promoted | Who went down and who came up, then start the next season |
 
 ## How to run
 
@@ -37,26 +70,43 @@ pip install -r requirements.txt
 flask run
 ```
 
-Open `http://127.0.0.1:5000/` and step through the season. To simulate a whole season in the terminal instead, run `python simulate.py`.
+Open `http://127.0.0.1:5000/`. From the terminal:
+
+```powershell
+python simulate.py --seed 7                 # one season, final table
+python montecarlo.py --runs 2000 --seed 1   # odds table, CSV and chart in outputs/
+pip install pytest; pytest -q               # tests
+```
+
+## What changed in the 2026 upgrade
+
+The original 2024 version picked a winner from the ratings and then generated a scoreline to fit. It also could not reliably build a fixture list, could replay or skip weeks, and crashed when starting a second season. The upgrade:
+
+- replaced the match logic with a Poisson goals model, so draws and upsets happen at realistic rates;
+- rebuilt fixture generation with the circle method, guaranteeing a valid 38-week calendar;
+- made weeks play once and in order, made promotion idempotent and fixed next-season rating updates;
+- added the Monte Carlo odds engine, the Season Odds page, a command-line season, tests and CI.
 
 ## Project structure
 
 ```text
 EPL_Simulator/
-|-- app.py            # Flask routes: welcome, teams, fixtures, simulate, results, standings, promoted
-|-- models.py         # LCM generator, Team and League (fixtures, match model, table, promotion)
-|-- simulate.py       # full season from the command line
-|-- data/             # team ratings, fixtures and standings
-|-- templates/        # page templates
-`-- static/           # CSS and JavaScript
+|-- models.py           # LCG, Poisson draws, fixtures, match model, table, promotion
+|-- montecarlo.py       # many-season simulation, CSV and chart output
+|-- app.py              # Flask routes, including /odds
+|-- simulate.py         # one season from the command line
+|-- data/teams.json     # club ratings
+|-- templates/, static/ # web pages and styles
+|-- tests/              # pytest suite
+|-- outputs/            # season odds CSV
+`-- .github/workflows/  # runs the tests on every push
 ```
 
 ## Limitations
 
-- Ratings are set by hand rather than estimated from historical results; a natural next step is fitting them from past seasons (for example with a Poisson goals model).
-- Each match is one draw, so the app shows a single possible season rather than a distribution of outcomes. Running many seeds and summarising title and relegation odds would turn it into a full Monte Carlo study.
-- The multi-season mode that adjusts ratings between seasons is experimental.
-- This was a 2024 learning project.
+- Ratings are set by hand. The natural next step is estimating attack and defence strengths from past results (a Dixon-Coles style model) and checking the odds against real final tables.
+- A rating is fixed for the whole season: no form, injuries or transfers.
+- Promoted clubs get random ratings within a band rather than ratings based on their Championship season.
 
 ## About the author
 

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Season Odds</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="page-banner">
+        <h1>Season Odds</h1>
+        <p>Outcome probabilities from {{ "{:,}".format(runs) }} simulated seasons (seed {{ seed }})</p>
+    </div>
+    <form class="odds-form" method="get" action="{{ url_for('odds') }}">
+        <label>Seasons <input type="number" name="runs" min="100" max="5000" step="100" value="{{ runs }}"></label>
+        <label>Seed <input type="number" name="seed" value="{{ seed }}"></label>
+        <button type="submit">Run</button>
+    </form>
+    <table class="standings-table">
+        <thead>
+            <tr>
+                <th>Team</th>
+                <th>Rating</th>
+                <th>Exp. points</th>
+                <th>Exp. position</th>
+                <th>Title</th>
+                <th>Top four</th>
+                <th>Relegated</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in rows %}
+            <tr>
+                <td>{{ r.team }}</td>
+                <td>{{ r.rating }}</td>
+                <td>{{ r.expected_points }}</td>
+                <td>{{ r.expected_position }}</td>
+                <td><span class="bar title" style="width: {{ r.title_pct }}px"></span> {{ r.title_pct }}%</td>
+                <td><span class="bar top4" style="width: {{ r.top4_pct }}px"></span> {{ r.top4_pct }}%</td>
+                <td><span class="bar rel" style="width: {{ r.relegation_pct }}px"></span> {{ r.relegation_pct }}%</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <button onclick="location.href='{{ url_for('welcome') }}'">Home</button>
+</body>
+</html>

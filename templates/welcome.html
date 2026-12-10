@@ -9,10 +9,13 @@
 <body>
     <div class="welcome-banner">
         <h1>WELCOME TO THE PREMIER LEAGUE</h1>
+        <p>Play a seeded season week by week, or see title and relegation odds from thousands of simulated seasons.</p>
     </div>
     <div class="buttons">
         <button onclick="location.href='{{ url_for('teams') }}'">Teams</button>
-        <button onclick="location.href='{{ url_for('fixture', week=1) }}'">Next Fixture</button>
+        <button onclick="location.href='{{ url_for('fixture', week=next_week) }}'">Next Fixture</button>
+        <button onclick="location.href='{{ url_for('standings') }}'">Standings</button>
+        <button onclick="location.href='{{ url_for('odds') }}'">Season Odds</button>
     </div>
 </body>
 </html>

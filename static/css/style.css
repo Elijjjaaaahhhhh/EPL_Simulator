@@ -135,3 +135,13 @@ tbody tr.relegation {
     color: white;
     border-radius: 5px;
 }
+
+/* Season odds page */
+.odds-form { margin: 10px auto 20px; }
+.odds-form label { margin: 0 10px; }
+.odds-form input { width: 90px; padding: 4px; }
+.bar { display: inline-block; height: 10px; vertical-align: middle; border-radius: 2px; }
+.bar.title { background: #ffd700; }
+.bar.top4 { background: #4a90d9; }
+.bar.rel { background: #d9534f; }
+.rating { color: #9fb3d1; font-size: 0.85em; margin-left: 6px; }
